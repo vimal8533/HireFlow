@@ -6,10 +6,10 @@ import type {
 } from '../types/dashboard'
 
 export const NAV_ITEMS: NavItem[] = [
-  { id: 'command-center', label: 'Command Center', icon: 'dashboard', href: '#', active: true },
-  { id: 'open-roles', label: 'Open Roles', icon: 'work', href: '#' },
-  { id: 'talent-pool', label: 'Talent Pool', icon: 'person_check', href: '#' },
-  { id: 'interviews', label: 'Interviews', icon: 'calendar_month', href: '#' },
+  { id: 'command-center', label: 'Command Center', icon: 'dashboard', href: '/', active: true },
+  { id: 'open-roles', label: 'Open Roles', icon: 'work', href: '/roles' },
+  { id: 'talent-pool', label: 'Talent Pool', icon: 'person_check', href: '/talent-pool' },
+  { id: 'interviews', label: 'Interviews', icon: 'calendar_month', href: '/interviews' },
 ]
 
 export const DASHBOARD_METRICS: DashboardMetric[] = [

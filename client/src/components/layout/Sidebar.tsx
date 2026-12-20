@@ -1,3 +1,4 @@
+import { NavLink } from 'react-router-dom'
 import type { NavItem } from '../../types/dashboard'
 
 interface SidebarProps {
@@ -57,21 +58,23 @@ export function Sidebar({ items, collapsed, onToggleCollapse }: SidebarProps) {
 
         <nav className="flex flex-row lg:flex-col gap-gutter-xs overflow-x-auto" aria-label="HireFlow navigation">
           {items.map((item) => (
-            <a
+            <NavLink
               key={item.id}
-              href={item.href}
-              aria-current={item.active ? 'page' : undefined}
-              className={`flex items-center gap-gutter-sm px-gutter-sm py-2 rounded font-label text-label-lg whitespace-nowrap transition-colors duration-state-change ease-state-change ${
-                item.active
-                  ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary'
-                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low'
-              }`}
+              to={item.href}
+              end={item.href === '/'}
+              className={({ isActive }) =>
+                `flex items-center gap-gutter-sm px-gutter-sm py-2 rounded font-label text-label-lg whitespace-nowrap transition-colors duration-state-change ease-state-change ${
+                  isActive
+                    ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary'
+                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low'
+                }`
+              }
             >
               <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>
                 {item.icon}
               </span>
               {!collapsed && <span>{item.label}</span>}
-            </a>
+            </NavLink>
           ))}
         </nav>
       </div>
