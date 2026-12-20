@@ -11,7 +11,7 @@ export function PipelineMomentumChart({ days }: PipelineMomentumChartProps) {
         <div>
           <h2 className="font-headline text-title-md">Pipeline Momentum</h2>
           <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Qualified applications (Jade) vs. technical interviews completed (Terracotta)
+            Illustrative weekly trend · Qualified (Jade) vs. Interviewed (Terracotta)
           </p>
         </div>
         <div className="flex items-center gap-gutter-md font-mono text-label-sm">
