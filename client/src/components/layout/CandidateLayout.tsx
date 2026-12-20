@@ -59,10 +59,16 @@ export function CandidateLayout() {
 
         <div className="flex items-center gap-gutter-sm">
           <Link
-            to="/"
+            to="/admin"
             className="hidden sm:inline-flex px-3 py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change"
           >
-            Admin View (Demo)
+            Admin Demo
+          </Link>
+          <Link
+            to="/login"
+            className="hidden sm:inline-flex px-3 py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change"
+          >
+            Exit Demo
           </Link>
           <ThemeToggle isDark={isDark} onToggle={toggleTheme} />
         </div>

@@ -112,7 +112,7 @@ export function DashboardPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate('/talent-pool')}
+                    onClick={() => navigate('/admin/talent-pool')}
                     className="px-3 py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
                   >
                     Details

@@ -61,7 +61,7 @@ export function Sidebar({ items, collapsed, onToggleCollapse }: SidebarProps) {
             <NavLink
               key={item.id}
               to={item.href}
-              end={item.href === '/'}
+              end={item.href === '/admin'}
               className={({ isActive }) =>
                 `flex items-center gap-gutter-sm px-gutter-sm py-2 rounded font-label text-label-lg whitespace-nowrap transition-colors duration-state-change ease-state-change ${
                   isActive

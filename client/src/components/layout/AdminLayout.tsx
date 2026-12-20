@@ -6,10 +6,10 @@ import { Toast } from '../ui/Toast'
 import { AppShell } from './AppShell'
 
 const PAGE_TITLES: Record<string, string> = {
-  '/': 'Talent Command Center',
-  '/roles': 'Open Roles',
-  '/talent-pool': 'Talent Pool',
-  '/interviews': 'Interviews',
+  '/admin': 'Talent Command Center',
+  '/admin/roles': 'Open Roles',
+  '/admin/talent-pool': 'Talent Pool',
+  '/admin/interviews': 'Interviews',
 }
 
 export function AdminLayout() {
@@ -29,7 +29,7 @@ export function AdminLayout() {
         title={title}
         isDark={isDark}
         onToggleTheme={toggleTheme}
-        onPostRole={() => navigate('/roles?new=1')}
+        onPostRole={() => navigate('/admin/roles?new=1')}
       >
         <Outlet />
       </AppShell>
