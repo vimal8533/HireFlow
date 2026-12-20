@@ -1,22 +1,17 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { INITIAL_APPLICATIONS, INITIAL_JOBS } from '../data/recruitmentData'
-import type { Application, ApplicationStatus, Job, JobInput } from '../types/recruitment'
-
-interface RecruitmentContextValue {
-  jobs: Job[]
-  applications: Application[]
-  toastMessage: string | null
-  showToast: (message: string) => void
-  addJob: (input: JobInput) => void
-  updateJob: (id: string, input: JobInput) => void
-  toggleJobStatus: (id: string) => void
-  deleteJob: (id: string) => void
-  updateApplicationStatus: (id: string, status: ApplicationStatus) => void
-}
-
-const RecruitmentContext = createContext<RecruitmentContextValue | null>(null)
+import { useTheme } from '../hooks/useTheme'
+import type {
+  Application,
+  ApplicationInput,
+  ApplicationStatus,
+  Job,
+  JobInput,
+} from '../types/recruitment'
+import { RecruitmentContext } from './recruitmentContextValue'
 
 export function RecruitmentProvider({ children }: { children: ReactNode }) {
+  const { isDark, toggleTheme } = useTheme()
   const [jobs, setJobs] = useState<Job[]>(INITIAL_JOBS)
   const [applications, setApplications] = useState<Application[]>(INITIAL_APPLICATIONS)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -92,6 +87,37 @@ export function RecruitmentProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  const addApplication = (input: ApplicationInput) => {
+    const job = jobs.find((j) => j.id === input.jobId)
+    if (!job || job.status !== 'Open') {
+      return { ok: false, error: 'This position is no longer accepting applications.' }
+    }
+
+    const normalizedEmail = input.email.trim().toLowerCase()
+    const isDuplicate = applications.some(
+      (app) => app.jobId === input.jobId && app.email.trim().toLowerCase() === normalizedEmail,
+    )
+    if (isDuplicate) {
+      return { ok: false, error: 'You have already applied to this position with that email.' }
+    }
+
+    const newApp: Application = {
+      id: `app-${Date.now()}`,
+      jobId: input.jobId,
+      candidateName: input.candidateName.trim(),
+      email: input.email.trim(),
+      phone: input.phone.trim(),
+      experienceYears: input.experienceYears,
+      summary: input.summary.trim(),
+      resumeFileName: input.resumeFileName,
+      status: 'Applied',
+      appliedAt: new Date().toISOString().slice(0, 10),
+    }
+    setApplications((prev) => [newApp, ...prev])
+    showToast(`Application submitted for "${job.title}" (demo mode)`)
+    return { ok: true }
+  }
+
   const updateApplicationStatus = (id: string, status: ApplicationStatus) => {
     setApplications((prev) =>
       prev.map((app) => (app.id === id ? { ...app, status } : app)),
@@ -108,23 +134,18 @@ export function RecruitmentProvider({ children }: { children: ReactNode }) {
         jobs,
         applications,
         toastMessage,
+        isDark,
+        toggleTheme,
         showToast,
         addJob,
         updateJob,
         toggleJobStatus,
         deleteJob,
+        addApplication,
         updateApplicationStatus,
       }}
     >
       {children}
     </RecruitmentContext.Provider>
   )
-}
-
-export function useRecruitment() {
-  const context = useContext(RecruitmentContext)
-  if (!context) {
-    throw new Error('useRecruitment must be used inside RecruitmentProvider')
-  }
-  return context
 }

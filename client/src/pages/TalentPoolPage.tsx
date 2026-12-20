@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { useRecruitment } from '../context/RecruitmentContext'
+import { useRecruitment } from '../hooks/useRecruitment'
 import { APPLICATION_STATUSES, type ApplicationStatus } from '../types/recruitment'
 
 export function TalentPoolPage() {

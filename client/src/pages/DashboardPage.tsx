@@ -4,7 +4,7 @@ import { MetricCard } from '../components/dashboard/MetricCard'
 import { PipelineMomentumChart } from '../components/dashboard/PipelineMomentumChart'
 import { RequisitionsSection } from '../components/dashboard/RequisitionsSection'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { useRecruitment } from '../context/RecruitmentContext'
+import { useRecruitment } from '../hooks/useRecruitment'
 import { PIPELINE_DAYS } from '../data/dashboardData'
 import type { DashboardMetric, Requisition } from '../types/dashboard'
 

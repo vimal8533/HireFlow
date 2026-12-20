@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { useRecruitment } from '../context/RecruitmentContext'
+import { useRecruitment } from '../hooks/useRecruitment'
 import type { Job, JobInput } from '../types/recruitment'
 
 const EMPTY_FORM: JobInput = {
@@ -15,21 +15,11 @@ export function OpenRolesPage() {
   const { jobs, applications, addJob, updateJob, toggleJobStatus, deleteJob } = useRecruitment()
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState('')
-  const [showForm, setShowForm] = useState(false)
+  const [showForm, setShowForm] = useState(() => searchParams.get('new') === '1')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState<JobInput>(EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (searchParams.get('new') === '1') {
-      setEditingId(null)
-      setForm(EMPTY_FORM)
-      setError(null)
-      setShowForm(true)
-      setSearchParams({}, { replace: true })
-    }
-  }, [searchParams, setSearchParams])
 
   const normalized = query.trim().toLowerCase()
   const filteredJobs = jobs.filter(
@@ -64,6 +54,9 @@ export function OpenRolesPage() {
     setEditingId(null)
     setForm(EMPTY_FORM)
     setError(null)
+    if (searchParams.get('new') === '1') {
+      setSearchParams({}, { replace: true })
+    }
   }
 
   const handleSubmit = (e: FormEvent) => {

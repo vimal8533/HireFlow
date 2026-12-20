@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useRecruitment } from '../../context/RecruitmentContext'
+import { useRecruitment } from '../../hooks/useRecruitment'
 import { NAV_ITEMS } from '../../data/dashboardData'
-import { useTheme } from '../../hooks/useTheme'
 import { Toast } from '../ui/Toast'
 import { AppShell } from './AppShell'
 
@@ -14,8 +13,7 @@ const PAGE_TITLES: Record<string, string> = {
 }
 
 export function AdminLayout() {
-  const { isDark, toggleTheme } = useTheme()
-  const { toastMessage } = useRecruitment()
+  const { isDark, toggleTheme, toastMessage } = useRecruitment()
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()

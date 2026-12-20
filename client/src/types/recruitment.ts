@@ -29,10 +29,22 @@ export interface Application {
   jobId: string
   candidateName: string
   email: string
+  phone?: string
   experienceYears: number
   summary: string
+  resumeFileName?: string
   status: ApplicationStatus
   appliedAt: string
+}
+
+export interface ApplicationInput {
+  jobId: string
+  candidateName: string
+  email: string
+  phone: string
+  experienceYears: number
+  summary: string
+  resumeFileName: string
 }
 
 export const APPLICATION_STATUSES: ApplicationStatus[] = [
@@ -42,3 +54,9 @@ export const APPLICATION_STATUSES: ApplicationStatus[] = [
   'Offered',
   'Rejected',
 ]
+
+export const DEMO_CANDIDATE = {
+  name: 'Jordan Lee',
+  email: 'jordan.lee@example.com',
+  phone: '+1 555-0148',
+}

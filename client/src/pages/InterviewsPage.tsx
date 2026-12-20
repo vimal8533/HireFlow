@@ -1,5 +1,5 @@
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { useRecruitment } from '../context/RecruitmentContext'
+import { useRecruitment } from '../hooks/useRecruitment'
 
 export function InterviewsPage() {
   const { jobs, applications, updateApplicationStatus } = useRecruitment()

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { ThemeToggle } from '../ui/ThemeToggle'
 
 interface HeaderProps {
@@ -18,6 +19,12 @@ export function Header({ title, isDark, onToggleTheme, onPostRole }: HeaderProps
       </div>
 
       <div className="flex items-center gap-gutter-sm">
+        <Link
+          to="/candidate/jobs"
+          className="hidden md:inline-flex px-3 py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change"
+        >
+          Candidate View (Demo)
+        </Link>
         <ThemeToggle isDark={isDark} onToggle={onToggleTheme} />
         <button
           type="button"
