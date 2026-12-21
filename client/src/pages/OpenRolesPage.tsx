@@ -1,34 +1,66 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { useRecruitment } from '../hooks/useRecruitment'
-import type { Job, JobInput } from '../types/recruitment'
+import { useAuth } from '../hooks/useAuth'
+import { ApiError } from '../services/apiClient'
+import {
+  createAdminJob,
+  deleteAdminJob,
+  getAdminJobs,
+  updateAdminJob,
+} from '../services/jobsApi'
+import {
+  EMPLOYMENT_TYPES,
+  type ApiJob,
+  type EmploymentType,
+  type JobPayload,
+  type JobStatus,
+} from '../types/api'
 
-const EMPTY_FORM: JobInput = {
+const EMPTY_FORM: JobPayload = {
   title: '',
+  description: '',
   department: '',
   location: '',
   stack: '',
+  employmentType: 'Full-time',
+  status: 'Open',
 }
 
 export function OpenRolesPage() {
-  const { jobs, applications, addJob, updateJob, toggleJobStatus, deleteJob } = useRecruitment()
+  const { showToast } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
+  const [jobs, setJobs] = useState<ApiJob[]>([])
   const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<JobStatus | ''>('')
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
   const [showForm, setShowForm] = useState(() => searchParams.get('new') === '1')
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState<JobInput>(EMPTY_FORM)
+  const [form, setForm] = useState<JobPayload>(EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
-  const normalized = query.trim().toLowerCase()
-  const filteredJobs = jobs.filter(
-    (job) =>
-      job.title.toLowerCase().includes(normalized) ||
-      job.department.toLowerCase().includes(normalized) ||
-      job.location.toLowerCase().includes(normalized) ||
-      job.stack.toLowerCase().includes(normalized),
-  )
+  const loadJobs = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await getAdminJobs({
+        search: query,
+        status: statusFilter,
+        limit: 50,
+      })
+      setJobs(res.items)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to load jobs.')
+    } finally {
+      setLoading(false)
+    }
+  }, [query, statusFilter])
+
+  useEffect(() => {
+    void loadJobs()
+  }, [loadJobs])
 
   const openCreateForm = () => {
     setEditingId(null)
@@ -37,13 +69,16 @@ export function OpenRolesPage() {
     setShowForm(true)
   }
 
-  const openEditForm = (job: Job) => {
-    setEditingId(job.id)
+  const openEditForm = (job: ApiJob) => {
+    setEditingId(job._id)
     setForm({
       title: job.title,
+      description: job.description,
       department: job.department,
       location: job.location,
       stack: job.stack,
+      employmentType: job.employmentType,
+      status: job.status,
     })
     setError(null)
     setShowForm(true)
@@ -59,7 +94,7 @@ export function OpenRolesPage() {
     }
   }
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (
       !form.title.trim() ||
@@ -67,24 +102,60 @@ export function OpenRolesPage() {
       !form.location.trim() ||
       !form.stack.trim()
     ) {
-      setError('All fields are required.')
+      setError('Title, department, location, and primary stack are required.')
       return
     }
-    if (editingId) {
-      updateJob(editingId, form)
-    } else {
-      addJob(form)
+
+    setError(null)
+    setSubmitting(true)
+    try {
+      if (editingId) {
+        await updateAdminJob(editingId, form)
+        showToast(`Updated role "${form.title.trim()}"`)
+      } else {
+        await createAdminJob(form)
+        showToast(`Created role "${form.title.trim()}"`)
+      }
+      closeForm()
+      await loadJobs()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to save role.')
+    } finally {
+      setSubmitting(false)
     }
-    closeForm()
   }
 
-  const getApplicantCount = (jobId: string) =>
-    applications.filter((app) => app.jobId === jobId).length
+  const handleToggleStatus = async (job: ApiJob) => {
+    const nextStatus: JobStatus = job.status === 'Open' ? 'Closed' : 'Open'
+    try {
+      await updateAdminJob(job._id, { status: nextStatus })
+      showToast(`Marked "${job.title}" as ${nextStatus}`)
+      await loadJobs()
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Failed to update job status.')
+    }
+  }
+
+  const handleDelete = async (job: ApiJob) => {
+    try {
+      await deleteAdminJob(job._id)
+      setConfirmDeleteId(null)
+      showToast(`Deleted role "${job.title}"`)
+      await loadJobs()
+    } catch (err) {
+      setConfirmDeleteId(null)
+      showToast(
+        err instanceof ApiError
+          ? err.message
+          : 'Failed to delete role. If applications exist, close the role instead.',
+      )
+    }
+  }
 
   return (
     <div className="xl:col-span-12 flex flex-col gap-gutter-lg">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-        <div className="flex items-center gap-gutter-sm">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-sm">
           <label htmlFor="jobsSearch" className="sr-only">
             Search jobs
           </label>
@@ -93,10 +164,21 @@ export function OpenRolesPage() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search roles by title, team, or location..."
+            placeholder="Search roles by title, team, or stack..."
             className="px-3 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-body-sm w-full sm:w-80 focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
           />
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as JobStatus | '')}
+            className="px-3 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
+          >
+            <option value="">All statuses</option>
+            <option value="Open">Open</option>
+            <option value="Closed">Closed</option>
+          </select>
         </div>
+
         <button
           type="button"
           onClick={openCreateForm}
@@ -140,7 +222,7 @@ export function OpenRolesPage() {
                 type="text"
                 value={form.title}
                 onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                placeholder="e.g. Backend Engineer"
+                disabled={submitting}
                 className="px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
               />
             </label>
@@ -150,7 +232,7 @@ export function OpenRolesPage() {
                 type="text"
                 value={form.department}
                 onChange={(e) => setForm((f) => ({ ...f, department: e.target.value }))}
-                placeholder="e.g. Engineering"
+                disabled={submitting}
                 className="px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
               />
             </label>
@@ -160,7 +242,7 @@ export function OpenRolesPage() {
                 type="text"
                 value={form.location}
                 onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
-                placeholder="e.g. Remote"
+                disabled={submitting}
                 className="px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
               />
             </label>
@@ -170,11 +252,51 @@ export function OpenRolesPage() {
                 type="text"
                 value={form.stack}
                 onChange={(e) => setForm((f) => ({ ...f, stack: e.target.value }))}
-                placeholder="e.g. Node.js / MongoDB"
+                disabled={submitting}
                 className="px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
               />
             </label>
+            <label className="flex flex-col gap-1 text-label-sm">
+              <span>Employment Type *</span>
+              <select
+                value={form.employmentType}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, employmentType: e.target.value as EmploymentType }))
+                }
+                disabled={submitting}
+                className="px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
+              >
+                {EMPLOYMENT_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-label-sm">
+              <span>Status *</span>
+              <select
+                value={form.status}
+                onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as JobStatus }))}
+                disabled={submitting}
+                className="px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
+              >
+                <option value="Open">Open</option>
+                <option value="Closed">Closed</option>
+              </select>
+            </label>
           </div>
+
+          <label className="flex flex-col gap-1 text-label-sm">
+            <span>Description</span>
+            <textarea
+              rows={3}
+              value={form.description}
+              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+              disabled={submitting}
+              className="px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
+            />
+          </label>
 
           <div className="flex justify-end gap-gutter-sm">
             <button
@@ -186,33 +308,37 @@ export function OpenRolesPage() {
             </button>
             <button
               type="submit"
-              className="px-3.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm font-medium"
+              disabled={submitting}
+              className="px-3.5 py-1.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-sm font-medium disabled:opacity-60"
             >
-              {editingId ? 'Save Changes' : 'Create Role'}
+              {submitting ? 'Saving...' : editingId ? 'Save Changes' : 'Create Role'}
             </button>
           </div>
         </form>
       )}
 
-      {filteredJobs.length === 0 ? (
+      {loading ? (
+        <div className="p-gutter-lg rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Loading roles...
+        </div>
+      ) : jobs.length === 0 ? (
         <div className="p-gutter-lg rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
           No roles match your search.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-          {filteredJobs.map((job) => {
-            const count = getApplicantCount(job.id)
-            const isConfirming = confirmDeleteId === job.id
+          {jobs.map((job) => {
+            const isConfirming = confirmDeleteId === job._id
             return (
               <article
-                key={job.id}
+                key={job._id}
                 className="p-gutter-lg rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low flex flex-col gap-gutter-md"
               >
                 <div className="flex items-start justify-between gap-gutter-sm">
                   <div>
                     <h3 className="font-headline text-title-md">{job.title}</h3>
                     <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {job.department} · {job.location} · {job.stack}
+                      {job.department} · {job.location} · {job.employmentType}
                     </p>
                   </div>
                   <StatusBadge
@@ -222,10 +348,9 @@ export function OpenRolesPage() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-mono-sm font-mono text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  <span>{count} applicant{count === 1 ? '' : 's'}</span>
-                  <span>Posted {job.createdAt}</span>
-                </div>
+                <p className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {job.stack}
+                </p>
 
                 <div className="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
                   <button
@@ -237,7 +362,7 @@ export function OpenRolesPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => toggleJobStatus(job.id)}
+                    onClick={() => void handleToggleStatus(job)}
                     className="px-3 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-sm hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
                   >
                     {job.status === 'Open' ? 'Close' : 'Reopen'}
@@ -249,10 +374,7 @@ export function OpenRolesPage() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => {
-                          deleteJob(job.id)
-                          setConfirmDeleteId(null)
-                        }}
+                        onClick={() => void handleDelete(job)}
                         className="px-2.5 py-1 rounded bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error text-label-sm font-medium"
                       >
                         Confirm
@@ -268,7 +390,7 @@ export function OpenRolesPage() {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => setConfirmDeleteId(job.id)}
+                      onClick={() => setConfirmDeleteId(job._id)}
                       className="px-3 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-error dark:text-dark-error ml-auto hover:bg-light-surface-container dark:hover:bg-dark-surface-container"
                     >
                       Delete

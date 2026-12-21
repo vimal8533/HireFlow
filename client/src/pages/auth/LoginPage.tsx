@@ -1,21 +1,25 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useRecruitment } from '../../hooks/useRecruitment'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../hooks/useAuth'
+import { ApiError } from '../../services/apiClient'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function LoginPage() {
   const navigate = useNavigate()
-  const { showToast } = useRecruitment()
+  const { user, login, showToast } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
 
-  const handleSubmit = (e: FormEvent) => {
+  if (user) {
+    return <Navigate to={user.role === 'admin' ? '/admin' : '/candidate/jobs'} replace />
+  }
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    setNotice(null)
     if (!email.trim() || !password) {
       setError('Email and password are required.')
       return
@@ -24,20 +28,18 @@ export function LoginPage() {
       setError('Please enter a valid email address.')
       return
     }
+
     setError(null)
-    setNotice(
-      'Real authentication is not connected yet. Use Candidate Demo or Admin Demo below to preview the portal.',
-    )
-  }
-
-  const handleCandidateDemo = () => {
-    showToast('Entered Candidate Demo view')
-    navigate('/candidate/jobs')
-  }
-
-  const handleAdminDemo = () => {
-    showToast('Entered Admin Demo view')
-    navigate('/admin')
+    setSubmitting(true)
+    try {
+      const authenticated = await login(email.trim(), password)
+      showToast(`Signed in as ${authenticated.name}`)
+      navigate(authenticated.role === 'admin' ? '/admin' : '/candidate/jobs', { replace: true })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Unable to sign in. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -45,7 +47,7 @@ export function LoginPage() {
       <div className="flex flex-col gap-1">
         <h1 className="font-headline text-headline-lg">Sign in to HireFlow</h1>
         <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          Recruitment portal preview. Backend authentication is not connected yet.
+          Enter your candidate or administrator credentials to continue.
         </p>
       </div>
 
@@ -53,14 +55,6 @@ export function LoginPage() {
         {error && (
           <p role="alert" className="text-body-sm text-light-error dark:text-dark-error">
             {error}
-          </p>
-        )}
-        {notice && (
-          <p
-            role="status"
-            className="p-gutter-sm rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-sm text-light-on-surface dark:text-dark-on-surface"
-          >
-            {notice}
           </p>
         )}
 
@@ -71,6 +65,7 @@ export function LoginPage() {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            disabled={submitting}
             placeholder="you@example.com"
             className="px-3 py-2 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
           />
@@ -84,6 +79,7 @@ export function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              disabled={submitting}
               placeholder="Enter password"
               className="w-full px-3 py-2 pr-10 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
             />
@@ -102,33 +98,12 @@ export function LoginPage() {
 
         <button
           type="submit"
-          className="w-full py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg font-medium transition-opacity duration-state-change ease-state-change hover:opacity-90"
+          disabled={submitting}
+          className="w-full py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-label-lg font-medium transition-opacity duration-state-change ease-state-change hover:opacity-90 disabled:opacity-60"
         >
-          Sign In
+          {submitting ? 'Signing in...' : 'Sign In'}
         </button>
       </form>
-
-      <div className="border-t border-light-outline-variant dark:border-dark-outline-variant pt-gutter-md flex flex-col gap-gutter-sm">
-        <span className="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          Demo Entry (no authentication)
-        </span>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
-          <button
-            type="button"
-            onClick={handleCandidateDemo}
-            className="py-2 px-3 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-sm font-medium hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change"
-          >
-            Candidate Demo
-          </button>
-          <button
-            type="button"
-            onClick={handleAdminDemo}
-            className="py-2 px-3 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-sm font-medium hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors duration-state-change ease-state-change"
-          >
-            Admin Demo
-          </button>
-        </div>
-      </div>
 
       <p className="text-body-sm text-center text-light-on-surface-variant dark:text-dark-on-surface-variant">
         Looking for a role?{' '}

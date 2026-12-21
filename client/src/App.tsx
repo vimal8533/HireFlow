@@ -1,10 +1,11 @@
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { ProtectedRoute } from './components/auth/ProtectedRoute'
 import { AdminLayout } from './components/layout/AdminLayout'
 import { AuthLayout } from './components/layout/AuthLayout'
 import { CandidateLayout } from './components/layout/CandidateLayout'
 import { PageLoader } from './components/ui/PageLoader'
-import { RecruitmentProvider } from './context/RecruitmentContext'
+import { AuthProvider } from './context/AuthContext'
 import { LoginPage } from './pages/auth/LoginPage'
 
 const RegisterPage = lazy(() =>
@@ -37,7 +38,7 @@ const MyApplicationsPage = lazy(() =>
 
 export function App() {
   return (
-    <RecruitmentProvider>
+    <AuthProvider>
       <BrowserRouter>
         <Suspense fallback={<PageLoader />}>
           <Routes>
@@ -48,30 +49,30 @@ export function App() {
               <Route path="/register" element={<RegisterPage />} />
             </Route>
 
-            <Route path="/admin" element={<AdminLayout />}>
-              <Route index element={<DashboardPage />} />
-              <Route path="roles" element={<OpenRolesPage />} />
-              <Route path="talent-pool" element={<TalentPoolPage />} />
-              <Route path="interviews" element={<InterviewsPage />} />
+            <Route element={<ProtectedRoute allowedRole="admin" />}>
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<DashboardPage />} />
+                <Route path="roles" element={<OpenRolesPage />} />
+                <Route path="talent-pool" element={<TalentPoolPage />} />
+                <Route path="interviews" element={<InterviewsPage />} />
+              </Route>
             </Route>
 
-            <Route path="/roles" element={<Navigate to="/admin/roles" replace />} />
-            <Route path="/talent-pool" element={<Navigate to="/admin/talent-pool" replace />} />
-            <Route path="/interviews" element={<Navigate to="/admin/interviews" replace />} />
-
-            <Route path="/candidate" element={<CandidateLayout />}>
-              <Route index element={<Navigate to="/candidate/jobs" replace />} />
-              <Route path="jobs" element={<ExploreJobsPage />} />
-              <Route path="jobs/:jobId" element={<JobDetailsPage />} />
-              <Route path="jobs/:jobId/apply" element={<ApplyJobPage />} />
-              <Route path="applications" element={<MyApplicationsPage />} />
+            <Route element={<ProtectedRoute allowedRole="candidate" />}>
+              <Route path="/candidate" element={<CandidateLayout />}>
+                <Route index element={<Navigate to="/candidate/jobs" replace />} />
+                <Route path="jobs" element={<ExploreJobsPage />} />
+                <Route path="jobs/:jobId" element={<JobDetailsPage />} />
+                <Route path="jobs/:jobId/apply" element={<ApplyJobPage />} />
+                <Route path="applications" element={<MyApplicationsPage />} />
+              </Route>
             </Route>
 
             <Route path="*" element={<Navigate to="/login" replace />} />
           </Routes>
         </Suspense>
       </BrowserRouter>
-    </RecruitmentProvider>
+    </AuthProvider>
   )
 }
 

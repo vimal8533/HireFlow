@@ -1,28 +1,76 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { StatusBadge } from '../components/ui/StatusBadge'
-import { useRecruitment } from '../hooks/useRecruitment'
-import { APPLICATION_STATUSES, type ApplicationStatus } from '../types/recruitment'
+import { useAuth } from '../hooks/useAuth'
+import { ApiError } from '../services/apiClient'
+import {
+  downloadAdminResume,
+  getAdminApplications,
+  updateAdminApplicationStatus,
+} from '../services/applicationsApi'
+import {
+  APPLICATION_STATUSES,
+  getJobTitleFromApplication,
+  type ApiApplication,
+  type ApplicationStatus,
+} from '../types/api'
 
 export function TalentPoolPage() {
-  const { jobs, applications, updateApplicationStatus } = useRecruitment()
+  const { showToast } = useAuth()
+  const [applications, setApplications] = useState<ApiApplication[]>([])
   const [query, setQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<ApplicationStatus | 'All'>('All')
-  const [selectedId, setSelectedId] = useState<string | null>(applications[0]?.id ?? null)
+  const [statusFilter, setStatusFilter] = useState<ApplicationStatus | ''>('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  const getJobTitle = (jobId: string) => jobs.find((j) => j.id === jobId)?.title ?? 'Unknown role'
+  const loadApplications = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await getAdminApplications({
+        search: query,
+        status: statusFilter,
+        limit: 50,
+      })
+      setApplications(res.items)
+      setSelectedId((prev) =>
+        prev && res.items.some((a) => a._id === prev) ? prev : (res.items[0]?._id ?? null),
+      )
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to load applications.')
+    } finally {
+      setLoading(false)
+    }
+  }, [query, statusFilter])
 
-  const normalized = query.trim().toLowerCase()
-  const filtered = applications.filter((app) => {
-    const matchesStatus = statusFilter === 'All' || app.status === statusFilter
-    const jobTitle = getJobTitle(app.jobId).toLowerCase()
-    const matchesQuery =
-      app.candidateName.toLowerCase().includes(normalized) ||
-      app.email.toLowerCase().includes(normalized) ||
-      jobTitle.includes(normalized)
-    return matchesStatus && matchesQuery
-  })
+  useEffect(() => {
+    void loadApplications()
+  }, [loadApplications])
 
-  const selectedApp = applications.find((a) => a.id === selectedId) ?? null
+  const handleStatusChange = async (appId: string, status: ApplicationStatus) => {
+    try {
+      const { application } = await updateAdminApplicationStatus(appId, status)
+      setApplications((prev) => prev.map((a) => (a._id === appId ? application : a)))
+      showToast(`Updated ${application.candidateName} to ${status}`)
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Failed to update status.')
+    }
+  }
+
+  const handleDownloadResume = async (app: ApiApplication) => {
+    if (!app.resume?.originalName) return
+    setDownloadingId(app._id)
+    try {
+      await downloadAdminResume(app._id, app.resume.originalName)
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Failed to download resume.')
+    } finally {
+      setDownloadingId(null)
+    }
+  }
+
+  const selectedApp = applications.find((a) => a._id === selectedId) ?? null
 
   return (
     <>
@@ -36,7 +84,7 @@ export function TalentPoolPage() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by candidate, email, or role..."
+            placeholder="Search by candidate name or email..."
             className="px-3 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-body-sm flex-1 focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
           />
           <label htmlFor="statusFilter" className="sr-only">
@@ -45,10 +93,10 @@ export function TalentPoolPage() {
           <select
             id="statusFilter"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as ApplicationStatus | 'All')}
+            onChange={(e) => setStatusFilter(e.target.value as ApplicationStatus | '')}
             className="px-3 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
           >
-            <option value="All">All statuses</option>
+            <option value="">All statuses</option>
             {APPLICATION_STATUSES.map((status) => (
               <option key={status} value={status}>
                 {status}
@@ -57,17 +105,27 @@ export function TalentPoolPage() {
           </select>
         </div>
 
+        {error && (
+          <p role="alert" className="text-body-sm text-light-error dark:text-dark-error">
+            {error}
+          </p>
+        )}
+
         <div className="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-          {filtered.length === 0 ? (
+          {loading ? (
+            <p className="p-gutter-lg text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Loading applications...
+            </p>
+          ) : applications.length === 0 ? (
             <p className="p-gutter-lg text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               No applications match your filter.
             </p>
           ) : (
-            filtered.map((app) => {
-              const isSelected = app.id === selectedId
+            applications.map((app) => {
+              const isSelected = app._id === selectedId
               return (
                 <div
-                  key={app.id}
+                  key={app._id}
                   className={`p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm transition-colors duration-state-change ease-state-change ${
                     isSelected
                       ? 'bg-light-surface-container dark:bg-dark-surface-container'
@@ -76,12 +134,12 @@ export function TalentPoolPage() {
                 >
                   <button
                     type="button"
-                    onClick={() => setSelectedId(app.id)}
+                    onClick={() => setSelectedId(app._id)}
                     className="text-left min-w-0 flex-1"
                   >
                     <p className="font-medium text-body-md truncate">{app.candidateName}</p>
                     <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                      {getJobTitle(app.jobId)} · {app.experienceYears} yrs exp
+                      {getJobTitleFromApplication(app)} · {app.experienceYears} yrs exp
                     </p>
                   </button>
 
@@ -95,7 +153,7 @@ export function TalentPoolPage() {
                       aria-label={`Update status for ${app.candidateName}`}
                       value={app.status}
                       onChange={(e) =>
-                        updateApplicationStatus(app.id, e.target.value as ApplicationStatus)
+                        void handleStatusChange(app._id, e.target.value as ApplicationStatus)
                       }
                       className="px-2 py-1 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
                     >
@@ -126,13 +184,20 @@ export function TalentPoolPage() {
               <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {selectedApp.email}
               </p>
+              {selectedApp.phone && (
+                <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {selectedApp.phone}
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-between border-y border-light-outline-variant dark:border-dark-outline-variant py-gutter-sm text-body-sm">
               <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Role
               </span>
-              <span className="font-medium text-right">{getJobTitle(selectedApp.jobId)}</span>
+              <span className="font-medium text-right">
+                {getJobTitleFromApplication(selectedApp)}
+              </span>
             </div>
 
             <div className="flex items-center justify-between text-body-sm">
@@ -146,7 +211,7 @@ export function TalentPoolPage() {
               <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 Applied
               </span>
-              <span className="font-mono">{selectedApp.appliedAt}</span>
+              <span className="font-mono">{selectedApp.createdAt.slice(0, 10)}</span>
             </div>
 
             <div className="flex flex-col gap-1">
@@ -156,12 +221,28 @@ export function TalentPoolPage() {
               <p className="text-body-sm leading-relaxed">{selectedApp.summary}</p>
             </div>
 
+            {selectedApp.resume?.storageKey && (
+              <div className="flex flex-col gap-1.5 pt-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <span className="text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Resume ({selectedApp.resume.originalName})
+                </span>
+                <button
+                  type="button"
+                  disabled={downloadingId === selectedApp._id}
+                  onClick={() => void handleDownloadResume(selectedApp)}
+                  className="px-3 py-1.5 rounded border border-light-outline-variant dark:border-dark-outline-variant text-label-sm font-medium hover:bg-light-surface-container dark:hover:bg-dark-surface-container disabled:opacity-60"
+                >
+                  {downloadingId === selectedApp._id ? 'Downloading...' : 'Download Resume'}
+                </button>
+              </div>
+            )}
+
             <label className="flex flex-col gap-1 text-label-sm">
               <span>Application Status</span>
               <select
                 value={selectedApp.status}
                 onChange={(e) =>
-                  updateApplicationStatus(selectedApp.id, e.target.value as ApplicationStatus)
+                  void handleStatusChange(selectedApp._id, e.target.value as ApplicationStatus)
                 }
                 className="px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-body-sm focus:border-light-primary dark:focus:border-dark-primary focus:ring-0"
               >

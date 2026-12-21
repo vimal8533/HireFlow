@@ -1,10 +1,10 @@
 import { Link, Outlet } from 'react-router-dom'
-import { useRecruitment } from '../../hooks/useRecruitment'
+import { useAuth } from '../../hooks/useAuth'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { Toast } from '../ui/Toast'
 
 export function AuthLayout() {
-  const { isDark, toggleTheme, toastMessage } = useRecruitment()
+  const { isDark, toggleTheme, toastMessage } = useAuth()
 
   return (
     <div className="min-h-screen flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface">
